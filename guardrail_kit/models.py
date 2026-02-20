@@ -5,7 +5,6 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-# The LLM judge function: takes a prompt string, returns the LLM's response string.
 JudgeFn = Callable[[str], Awaitable[str]]
 
 

@@ -5,9 +5,9 @@ import inspect
 from collections.abc import Callable, Coroutine
 from typing import Any
 
-from ai_guardrails.exceptions import GuardrailBlocked
-from ai_guardrails.models import ToolCall
-from ai_guardrails.pipeline import GuardrailPipeline
+from guardrail_kit.exceptions import GuardrailBlocked
+from guardrail_kit.models import ToolCall
+from guardrail_kit.pipeline import GuardrailPipeline
 
 
 def guard_tool(

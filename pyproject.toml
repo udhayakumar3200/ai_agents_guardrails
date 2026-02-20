@@ -1,12 +1,47 @@
 [project]
-name = "ai-guardrails"
+name = "guardrail-kit"
 version = "0.1.0"
-description = "A reusable, LLM-based guardrails framework for AI agents"
+description = "A lightweight, LLM-based guardrails framework for AI agents"
 readme = "README.md"
-requires-python = ">=3.13"
-dependencies = [
-    "openai>=2.21.0",
-    "python-dotenv>=1.2.1",
-    "tavily-python>=0.7.21",
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["guardrails", "llm", "ai", "safety", "agents"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Typing :: Typed",
 ]
 
+[project.urls]
+Homepage = "https://github.com/udhay/guardrail-kit"
+Repository = "https://github.com/udhay/guardrail-kit"
+Issues = "https://github.com/udhay/guardrail-kit/issues"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["guardrail_kit"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+]
+examples = [
+    "openai>=1.0",
+    "python-dotenv>=1.0",
+    "tavily-python>=0.5",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

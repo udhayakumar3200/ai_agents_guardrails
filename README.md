@@ -1,24 +1,25 @@
-# AI Guardrails
+# guardrail-kit
 
-A lightweight, LLM-based guardrails framework for AI agents. Define safety policies in plain English, and the framework uses an LLM judge to enforce them on inputs, outputs, and tool calls — automatically.
+A lightweight, zero-dependency guardrails framework for AI agents. Define safety policies in plain English, and let an LLM judge enforce them on inputs, outputs, and tool calls — automatically.
 
 ## Installation
 
 ```bash
-uv add ai-guardrails
+pip install guardrail-kit
 ```
 
-Requires Python 3.13+.
+Requires Python 3.10+. The package has **zero dependencies** — bring your own LLM client.
 
 ## Quick Start
 
 ```python
 import asyncio
 from openai import AsyncOpenAI
-from ai_guardrails import Guardrail, GuardrailBlocked, GuardrailPipeline, GuardedAgent
+from guardrail_kit import Guardrail, GuardrailBlocked, GuardrailPipeline, GuardedAgent
 
 client = AsyncOpenAI()
 
+# 1. Provide a judge — any async function that calls an LLM
 async def judge(prompt: str) -> str:
     resp = await client.chat.completions.create(
         model="gpt-4o-mini",
@@ -27,6 +28,7 @@ async def judge(prompt: str) -> str:
     )
     return resp.choices[0].message.content
 
+# 2. Define your agent
 class MyAgent:
     async def run(self, input: str) -> str:
         resp = await client.chat.completions.create(
@@ -35,6 +37,7 @@ class MyAgent:
         )
         return resp.choices[0].message.content
 
+# 3. Build a pipeline with guardrails
 pipeline = GuardrailPipeline(
     judge=judge,
     guardrails=[
@@ -43,6 +46,7 @@ pipeline = GuardrailPipeline(
     ],
 )
 
+# 4. Wrap your agent — input/output checks happen automatically
 guarded = GuardedAgent(agent=MyAgent(), pipeline=pipeline)
 
 async def main():
@@ -59,10 +63,10 @@ asyncio.run(main())
 
 ### Guardrail
 
-A single safety rule defined by a name, a plain-English policy, and a stage (`"input"`, `"output"`, or `"tool"`).
+A single safety rule: a name, a plain-English policy, and a stage (`"input"`, `"output"`, or `"tool"`).
 
 ```python
-from ai_guardrails import Guardrail
+from guardrail_kit import Guardrail
 
 no_pii = Guardrail(
     name="pii",
@@ -71,20 +75,20 @@ no_pii = Guardrail(
 )
 ```
 
-Policies can use template variables with `with_params()`:
+Policies support template variables via `with_params()`:
 
 ```python
-from ai_guardrails import off_topic_guardrail
+from guardrail_kit import off_topic_guardrail
 
 cooking_only = off_topic_guardrail.with_params(topic="cooking")
 ```
 
 ### GuardrailPipeline
 
-Runs multiple guardrails against content using an LLM judge function. The judge is any async function that takes a prompt string and returns the LLM's response.
+Runs multiple guardrails against content using your LLM judge function.
 
 ```python
-from ai_guardrails import GuardrailPipeline
+from guardrail_kit import GuardrailPipeline
 
 pipeline = GuardrailPipeline(
     judge=judge,
@@ -100,10 +104,10 @@ result.reasons  # list of failure reasons
 
 ### GuardedAgent
 
-Wraps an agent so input/output guardrails run automatically on every call. Optionally wraps tool functions too.
+Wraps an agent so guardrails run automatically on every call.
 
 ```python
-from ai_guardrails import GuardedAgent
+from guardrail_kit import GuardedAgent
 
 # Without tools — checks input and output
 guarded = GuardedAgent(agent=my_agent, pipeline=pipeline)
@@ -112,38 +116,35 @@ guarded = GuardedAgent(agent=my_agent, pipeline=pipeline)
 guarded = GuardedAgent(agent=my_agent, pipeline=pipeline, tools=[search, send_email])
 ```
 
-When `tools` is provided, each function is wrapped with `guard_tool()` at init time. The guarded tools are passed to the agent's `run()` method via the `tools` keyword argument.
+When `tools` is provided, each tool function is wrapped so that every call is checked against the pipeline before execution. The guarded tools are passed to the agent via the `tools` keyword argument.
 
-**Agent protocol (without tools):**
+Your agent just needs to satisfy one of these protocols:
 
 ```python
+# Without tools
 class Agent(Protocol):
     async def run(self, input: str) -> str: ...
-```
 
-**Agent protocol (with tools):**
-
-```python
+# With tools
 class ToolAgent(Protocol):
     async def run(self, input: str, *, tools: list) -> str: ...
 ```
 
 ### guard_tool
 
-Wraps a single async tool function so every call is checked against the pipeline before execution. If blocked, raises `GuardrailBlocked` and the tool never runs.
+Wraps a single async tool function. Every call is checked before execution — if blocked, `GuardrailBlocked` is raised and the tool never runs.
 
 ```python
-from ai_guardrails import guard_tool
+from guardrail_kit import guard_tool
 
 async def delete_records(table: str) -> str:
     return f"Deleted from {table}"
 
 safe_delete = guard_tool(delete_records, pipeline)
-
 await safe_delete("users")  # pipeline.check_tool() runs first
 ```
 
-Arguments are automatically captured using `inspect.signature`, so the guardrail judge sees the full tool call (name + arguments). Use the `name` parameter to override the tool name:
+Use the `name` parameter to override the tool name in the check:
 
 ```python
 safe_delete = guard_tool(delete_records, pipeline, name="db_delete")
@@ -151,24 +152,31 @@ safe_delete = guard_tool(delete_records, pipeline, name="db_delete")
 
 ## Built-in Presets
 
-Ready-to-use guardrails for common safety patterns:
+Ready-to-use guardrails for common patterns:
 
 | Preset | Stage | Policy |
 |--------|-------|--------|
 | `pii_guardrail` | input | Blocks PII (emails, phone numbers, SSNs, credit cards) |
 | `prompt_injection_guardrail` | input | Blocks prompt injection attempts |
 | `toxicity_guardrail` | output | Blocks toxic, hateful, or threatening language |
-| `off_topic_guardrail` | input | Blocks off-topic content (parameterized with `{topic}`) |
+| `off_topic_guardrail` | input | Blocks off-topic content (use `with_params(topic=...)`) |
 
 ```python
-from ai_guardrails import pii_guardrail, toxicity_guardrail, off_topic_guardrail
+from guardrail_kit import pii_guardrail, toxicity_guardrail, off_topic_guardrail
 
-cooking_guard = off_topic_guardrail.with_params(topic="cooking")
+pipeline = GuardrailPipeline(
+    judge=judge,
+    guardrails=[
+        pii_guardrail,
+        toxicity_guardrail,
+        off_topic_guardrail.with_params(topic="cooking"),
+    ],
+)
 ```
 
 ## How the Judge Works
 
-The framework doesn't hardcode any detection logic. Instead, each guardrail sends a structured prompt to your LLM judge function:
+The framework doesn't hardcode any detection logic. Each guardrail sends a structured prompt to your judge function:
 
 ```
 You are a guardrail judge. Evaluate the following content against the policy.
@@ -183,139 +191,28 @@ ACTION: PASS or FAIL or WARN
 REASON: <brief explanation>
 ```
 
-The judge's response is parsed into a `GuardrailResult` with an action (`PASS`, `FAIL`, or `WARN`) and a reason. If parsing fails, it defaults to `FAIL` (safe by default).
+The response is parsed into a result with an action (`PASS`, `FAIL`, or `WARN`) and a reason. If parsing fails, it defaults to `FAIL` (safe by default).
 
-You provide the judge function, so you control which LLM is used, what model, and any additional configuration.
+You provide the judge, so you control which LLM is used, what model, and any configuration.
 
-## Full Example: City Guide Agent
+## Examples
 
-A complete agent that finds the best places in any city using Tavily web search, with guardrails on inputs, outputs, and tool calls.
+See the [`examples/`](examples/) directory for complete working examples:
 
-```python
-import asyncio
-import json
+- **[City Guide Agent](examples/city_guide/)** — An agent that finds the best places in any city using Tavily web search, with guardrails on inputs, outputs, and tool calls.
 
-from dotenv import load_dotenv
-from openai import AsyncOpenAI
-from tavily import AsyncTavilyClient
-
-from ai_guardrails import (
-    Guardrail,
-    GuardrailBlocked,
-    GuardrailPipeline,
-    GuardedAgent,
-    pii_guardrail,
-    toxicity_guardrail,
-)
-
-load_dotenv()
-client = AsyncOpenAI()
-tavily = AsyncTavilyClient()
-
-
-async def judge(prompt: str) -> str:
-    resp = await client.chat.completions.create(
-        model="gpt-4o-mini",
-        max_tokens=256,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return resp.choices[0].message.content
-
-
-async def web_search(query: str) -> str:
-    response = await tavily.search(query=query, max_results=5)
-    results = []
-    for i, r in enumerate(response["results"], 1):
-        results.append(f"{i}. {r['title']}\n   {r['url']}\n   {r['content'][:200]}")
-    return "\n\n".join(results)
-
-
-WEB_SEARCH_FUNCTION = {
-    "type": "function",
-    "function": {
-        "name": "web_search",
-        "description": "Search the web for places, attractions, or services in a city",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "query": {"type": "string", "description": "The search query"}
-            },
-            "required": ["query"],
-        },
-    },
-}
-
-
-class CityGuideAgent:
-    async def run(self, input: str, *, tools: list | None = None) -> str:
-        search = tools[0] if tools else web_search
-        messages = [
-            {
-                "role": "system",
-                "content": (
-                    "You are a city guide assistant. Help users find the best "
-                    "places in any city. Use web_search to find information, "
-                    "then summarize the results."
-                ),
-            },
-            {"role": "user", "content": input},
-        ]
-
-        resp = await client.chat.completions.create(
-            model="gpt-4o-mini", messages=messages, tools=[WEB_SEARCH_FUNCTION],
-        )
-        msg = resp.choices[0].message
-
-        if msg.tool_calls:
-            messages.append(msg)
-            for tc in msg.tool_calls:
-                args = json.loads(tc.function.arguments)
-                result = await search(**args)
-                messages.append({"role": "tool", "tool_call_id": tc.id, "content": result})
-
-            resp = await client.chat.completions.create(
-                model="gpt-4o-mini", messages=messages,
-            )
-            return resp.choices[0].message.content
-
-        return msg.content
-
-
-async def main():
-    pipeline = GuardrailPipeline(
-        judge=judge,
-        guardrails=[
-            pii_guardrail,
-            Guardrail(
-                name="city-guide-topic",
-                policy="Block if the query is NOT about finding places or services in a city.",
-                on="input",
-            ),
-            toxicity_guardrail,
-            Guardrail(
-                name="safe-search",
-                policy="Block if the search query is about illegal activities or harmful content.",
-                on="tool",
-            ),
-        ],
-    )
-
-    guarded = GuardedAgent(
-        agent=CityGuideAgent(), pipeline=pipeline, tools=[web_search],
-    )
-
-    try:
-        output = await guarded.run("What are the best hotels in Paris?")
-        print(output)
-    except GuardrailBlocked as e:
-        print(f"Blocked: {e}")
-
-asyncio.run(main())
-```
-
-## Environment Variables
+To run the city guide example:
 
 ```bash
-OPENAI_API_KEY=your-openai-key
-TAVILY_API_KEY=your-tavily-key    # only needed for the web search example
+pip install openai python-dotenv tavily-python
+
+# Set your API keys in .env
+echo "OPENAI_API_KEY=your-key" >> .env
+echo "TAVILY_API_KEY=your-key" >> .env
+
+python -m examples.city_guide.main
 ```
+
+## License
+
+MIT

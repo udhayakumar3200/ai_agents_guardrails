@@ -1,4 +1,4 @@
-from ai_guardrails.guardrail import Guardrail
+from guardrail_kit.guardrail import Guardrail
 
 pii_guardrail = Guardrail(
     name="pii",

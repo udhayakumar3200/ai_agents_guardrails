@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from ai_guardrails.models import PipelineResult
+    from guardrail_kit.models import PipelineResult
 
 
 class GuardrailError(Exception):

@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from ai_guardrails.models import (
+from guardrail_kit.models import (
     GuardrailAction,
     GuardrailResult,
     JudgeFn,

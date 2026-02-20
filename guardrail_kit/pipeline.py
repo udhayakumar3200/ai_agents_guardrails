@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from ai_guardrails.guardrail import Guardrail
-from ai_guardrails.models import JudgeFn, PipelineResult, ToolCall
+from guardrail_kit.guardrail import Guardrail
+from guardrail_kit.models import JudgeFn, PipelineResult, ToolCall
 
 
 class GuardrailPipeline:

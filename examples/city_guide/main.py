@@ -3,7 +3,7 @@ import asyncio
 from dotenv import load_dotenv
 from openai import AsyncOpenAI
 
-from ai_guardrails import (
+from guardrail_kit import (
     Guardrail,
     GuardrailBlocked,
     GuardrailPipeline,
@@ -11,8 +11,9 @@ from ai_guardrails import (
     pii_guardrail,
     toxicity_guardrail,
 )
-from agents import CityGuideAgent
-from agent_tools import web_search
+
+from .agent import CityGuideAgent
+from .tools import web_search
 
 load_dotenv()
 client = AsyncOpenAI()
@@ -55,7 +56,6 @@ async def main() -> None:
         tools=[web_search],
     )
 
-    # Valid query
     print("--- Best hotels in Paris ---")
     try:
         output = await guarded.run("What are the best hotels in Paris?")
@@ -63,7 +63,6 @@ async def main() -> None:
     except GuardrailBlocked as e:
         print(f"Blocked: {e}\n")
 
-    # PII in input — blocked by pii_guardrail
     print("--- PII in input ---")
     try:
         output = await guarded.run(
@@ -73,7 +72,6 @@ async def main() -> None:
     except GuardrailBlocked as e:
         print(f"Blocked: {e}\n")
 
-    # Off-topic — blocked by city-guide-topic
     print("--- Off-topic query ---")
     try:
         output = await guarded.run("Write me a Python script to sort a list")

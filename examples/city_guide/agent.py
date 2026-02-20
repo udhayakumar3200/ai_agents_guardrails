@@ -2,7 +2,7 @@ import json
 
 from openai import AsyncOpenAI
 
-from agent_tools.web_search import WEB_SEARCH_FUNCTION, web_search
+from .tools import WEB_SEARCH_FUNCTION, web_search
 
 
 class CityGuideAgent:
